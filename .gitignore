@@ -11,3 +11,5 @@ summarize_batch.py
 kimi-debug-*
 __pycache__/
 .DS_Store
+snapshots/
+bench/
