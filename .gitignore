@@ -16,3 +16,4 @@ bench/
 
 # vendored hermes-agent скачивается скриптом docker/fetch-hermes-agent.sh
 docker/hermes-agent/
+docker/monitor.env

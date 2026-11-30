@@ -95,6 +95,22 @@ services:
       - ${HOME}/.geodocs:/data/geodocs
     networks: [terralogic]
 
+  monitor:
+    # watchdog: проверяет все сервисы, шлёт алерты в группу поддержки
+    # через /system-alert бота на Jetson. Секреты — docker/monitor.env
+    # (gitignored). depends_on нет: должен жить и при падении остальных.
+    build:
+      context: docker/monitor
+    image: terralogic/monitor:0.1.0
+    container_name: terralogic-monitor
+    restart: unless-stopped
+    env_file: docker/monitor.env
+    extra_hosts:
+      - "host.docker.internal:172.22.0.1"
+    volumes:
+      - ./terralogic-engine/case-store:/data/case-store:ro
+    networks: [terralogic]
+
   engine:
     <<: *common
     environment:
