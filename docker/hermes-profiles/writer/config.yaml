@@ -1,0 +1,15 @@
+# Профиль Hermes для narrative-writer'а QuickReport (внутри контейнера
+# terralogic-engine). Отличие от хостового ~/.hermes-writer: base_url
+# указывает на Ollama хоста через docker gateway.
+model:
+  default: qwen3.5:9b-q4_K_M
+  provider: custom
+  base_url: http://host.docker.internal:11434/v1
+  api_key: dummy
+fallback_providers: []
+toolsets: []
+platform_toolsets:
+  cli: []
+agent:
+  max_turns: 1
+  tool_use_enforcement: none

@@ -1,0 +1,23 @@
+# Контекст сборки = корень workspace. Включаем только нужные репозитории.
+*
+!pynspd-agents
+!pyosm-agents
+!py2gis-agents
+!pyrgis-agents
+!pyrgis
+!geodocs-store
+!terralogic-engine
+!docker
+!docker-compose.yml
+
+# Внутри репозиториев — без окружений, кэшей, секретов и данных
+**/.git
+**/.venv
+**/.pixi
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/*.pyc
+**/.env
+**/.env.*
+terralogic-engine/case-store

@@ -1,0 +1,14 @@
+# Профиль Hermes для Report QA critic'а (внутри контейнера
+# terralogic-engine). base_url указывает на Ollama хоста через docker gateway.
+model:
+  default: gemma3:12b
+  provider: custom
+  base_url: http://host.docker.internal:11434/v1
+  api_key: dummy
+fallback_providers: []
+toolsets: []
+platform_toolsets:
+  cli: []
+agent:
+  max_turns: 1
+  tool_use_enforcement: none

@@ -1,0 +1,127 @@
+# TerraLogicX — MCP-стек отчётов в Docker.
+#
+# Подъём:        docker compose up -d --build
+# Остановка:     docker compose down
+# Логи:          docker compose logs -f <сервис>
+# Пересборка одного сервиса: docker compose up -d --build pyrgis
+#
+# Контекст сборки — корень workspace (path-зависимости ../pyrgis,
+# ../geodocs-store требуют именно его). Наружу опубликован только
+# terralogic-engine :8004 (к нему ходит Telegram-бот с Jetson);
+# источники доступны только внутри сети terralogic.
+# Ollama живёт на хосте; engine ходит к ней через host.docker.internal
+# (требуется OLLAMA_HOST=0.0.0.0 на хосте).
+
+name: terralogic
+
+x-common: &common
+  restart: unless-stopped
+  # uid/gid хостового пользователя — bind-mount'ы (case-store, geodocs)
+  # остаются в его владении, а не root
+  user: "1000:1000"
+  environment: &common-env
+    TZ: Europe/Moscow
+    GEODOCS_HOME: /data/geodocs
+    # uid 1000 без passwd-записи: кэши (fontconfig, python) складываем в /tmp
+    HOME: /tmp
+    # httpx/certifi доверяем системному бандлу хоста (TLS-инспекция у провайдера)
+    SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
+
+networks:
+  terralogic:
+    driver: bridge
+    # фиксированная подсеть: шлюз 172.22.0.1 — на нём слушает
+    # ollama-docker-forward (user-сервис systemd на хосте), через который
+    # контейнер engine ходит на Ollama хоста (127.0.0.1:11434)
+    ipam:
+      config:
+        - subnet: 172.22.0.0/24
+
+services:
+  pynspd:
+    <<: *common
+    build:
+      context: .
+      dockerfile: pynspd-agents/Dockerfile
+    image: terralogic/pynspd:0.4.0
+    container_name: terralogic-pynspd
+    volumes:
+      - /etc/ssl/certs:/etc/ssl/certs:ro  # системный CA хоста (TLS-инспекция провайдера)
+      - ${HOME}/.geodocs:/data/geodocs
+    networks: [terralogic]
+
+  pyosm:
+    <<: *common
+    build:
+      context: .
+      dockerfile: pyosm-agents/Dockerfile
+    image: terralogic/pyosm:0.4.1
+    container_name: terralogic-pyosm
+    volumes:
+      - /etc/ssl/certs:/etc/ssl/certs:ro  # системный CA хоста (TLS-инспекция провайдера)
+    networks: [terralogic]
+
+  py2gis:
+    <<: *common
+    build:
+      context: .
+      dockerfile: py2gis-agents/Dockerfile
+    image: terralogic/py2gis:0.1.0
+    container_name: terralogic-py2gis
+    env_file: py2gis-agents/.env
+    networks: [terralogic]
+
+  pyrgis:
+    <<: *common
+    build:
+      context: .
+      dockerfile: pyrgis-agents/Dockerfile
+    image: terralogic/pyrgis:0.6.0
+    container_name: terralogic-pyrgis
+    volumes:
+      - /etc/ssl/certs:/etc/ssl/certs:ro  # системный CA хоста (TLS-инспекция провайдера)
+      - ${HOME}/.geodocs:/data/geodocs
+    networks: [terralogic]
+
+  geodocs:
+    <<: *common
+    build:
+      context: .
+      dockerfile: geodocs-store/Dockerfile
+    image: terralogic/geodocs:0.2.0
+    container_name: terralogic-geodocs
+    volumes:
+      - /etc/ssl/certs:/etc/ssl/certs:ro  # системный CA хоста (TLS-инспекция провайдера)
+      - ${HOME}/.geodocs:/data/geodocs
+    networks: [terralogic]
+
+  engine:
+    <<: *common
+    environment:
+      <<: *common-env
+      # постоянный HOME для Hermes-профилей и fontconfig-кэша WeasyPrint
+      HOME: /home/app
+    build:
+      context: .
+      dockerfile: terralogic-engine/Dockerfile
+    image: terralogic/engine:0.9.0
+    container_name: terralogic-engine
+    depends_on:
+      - pynspd
+      - pyosm
+      - py2gis
+      - pyrgis
+      - geodocs
+    extra_hosts:
+      # host-gateway резолвится в docker0 (172.17.0.1); нам нужен шлюз
+      # именно нашей сети, где слушает ollama-docker-forward
+      - "host.docker.internal:172.22.0.1"
+    ports:
+      # Единственный опубликованный порт: Telegram-бот на Jetson
+      # ходит на http://192.168.55.100:8004/mcp
+      - "8004:8004"
+    volumes:
+      - /etc/ssl/certs:/etc/ssl/certs:ro  # системный CA хоста (TLS-инспекция провайдера)
+      - ./terralogic-engine/case-store:/data/case-store
+      - ${HOME}/.geodocs:/data/geodocs
+    networks: [terralogic]
