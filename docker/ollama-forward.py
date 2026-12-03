@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
-"""TCP-форвардер 172.22.0.1:11434 -> 127.0.0.1:11434.
+"""TCP-форвардер на Ollama, которая слушает только loopback.
 
-Мост между docker-сетью terralogic (шлюз 172.22.0.1) и Ollama на хосте,
-которая слушает только loopback. Позволяет не перенастраивать Ollama
-на 0.0.0.0 (без публикации LLM-API в LAN) и не требует sudo.
+Мосты между Ollama 127.0.0.1:11434 и внешними интерфейсами без перенастройки
+Ollama на 0.0.0.0 и без sudo. Запускается systemd --user сервисами:
 
-Запуск: systemd --user сервис ollama-docker-forward.service.
+- ollama-docker-forward.service — 172.22.0.1:11434 (шлюз docker-сети
+  terralogic) для контейнеров рабочей станции;
+- ollama-lan-forward.service — 192.168.55.100:11434 (USB-линк) для Jetson
+  (promo-сервис userbot).
+
+Адреса можно переопределить переменными окружения (unit-сервисы задают
+Environment=): FORWARD_LISTEN_HOST/PORT, FORWARD_TARGET_HOST/PORT.
+Без переменных поведение прежнее: 172.22.0.1:11434 -> 127.0.0.1:11434.
 """
 
+import os
 import socket
 import threading
 
-LISTEN_HOST = "172.22.0.1"
-LISTEN_PORT = 11434
-TARGET_HOST = "127.0.0.1"
-TARGET_PORT = 11434
+LISTEN_HOST = os.environ.get("FORWARD_LISTEN_HOST", "172.22.0.1")
+LISTEN_PORT = int(os.environ.get("FORWARD_LISTEN_PORT", "11434"))
+TARGET_HOST = os.environ.get("FORWARD_TARGET_HOST", "127.0.0.1")
+TARGET_PORT = int(os.environ.get("FORWARD_TARGET_PORT", "11434"))
 BUF = 65536
 
 
